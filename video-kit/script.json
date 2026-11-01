@@ -10,14 +10,33 @@
     "narration": "I open Keytray's settings and choose Add account. Keytray opens Google's sign-in page, and I choose the Google account to connect. The account addresses are blurred in this video for privacy."
   },
   {
-    "id": "consent",
+    "id": "consent-warning",
     "instruction": "On Google's consent page, slowly show the address bar (client_id), the app name, and the permission list. Expand each scope's details (or click 'Show all services') and hold 3 seconds on each. Do not click Allow yet. Press Enter when done.",
-    "narration": "This is the Google consent screen. The app name is Keytray, and the OAuth client ID is visible in the address bar. Keytray asks for two things. The first is gmail.readonly, shown as Read your email messages and settings. Keytray uses it only to find codes and sign-in links. The second is userinfo.email, which is used only to label the connected account."
+    "narration": "Google first warns that it has not verified this app. This warning is expected while Keytray is waiting for this review. I open Advanced to continue.",
+    "subtitle": "Google first warns that it has not verified this app. This warning is expected while Keytray is waiting for this review. I open Advanced to continue."
+  },
+  {
+    "id": "consent-email",
+    "instruction": "On Google's consent page, slowly show the address bar (client_id), the app name, and the permission list. Expand each scope's details (or click 'Show all services') and hold 3 seconds on each. Do not click Allow yet. Press Enter when done.",
+    "narration": "Google then lists the first scope, userinfo dot email, shown here as Email address. Keytray uses it only to label the connected account.",
+    "subtitle": "Google then lists the first scope, userinfo.email, shown here as Email address. Keytray uses it only to label the connected account."
+  },
+  {
+    "id": "consent-gmail",
+    "instruction": "On Google's consent page, slowly show the address bar (client_id), the app name, and the permission list. Expand each scope's details (or click 'Show all services') and hold 3 seconds on each. Do not click Allow yet. Press Enter when done.",
+    "narration": "This is the consent screen. The app name is KeyTray, and the OAuth client ID is visible in the address bar. The second scope is gmail dot readonly, shown as View your email messages and settings.",
+    "subtitle": "This is the consent screen. The app name is KeyTray, and the OAuth client ID is visible in the address bar. The second scope is gmail.readonly, shown as View your email messages and settings."
+  },
+  {
+    "id": "consent-details",
+    "instruction": "On Google's consent page, slowly show the address bar (client_id), the app name, and the permission list. Expand each scope's details (or click 'Show all services') and hold 3 seconds on each. Do not click Allow yet. Press Enter when done.",
+    "narration": "I open See access details to show this scope in full: view your email messages, search your email messages, and view your settings, such as filters and labels. Keytray uses this access only to find codes and sign-in links.",
+    "subtitle": "I open See access details to show this scope in full: view your email messages, search your email messages, and view your settings, such as filters and labels. Keytray uses this access only to find codes and sign-in links."
   },
   {
     "id": "allow",
     "instruction": "Pick the demo account (the account address will be blurred in the final video), then click Continue / Allow. Press Enter when you are back on the Keytray settings page.",
-    "narration": "Google also warns that the app is not yet verified, which is expected while Keytray is waiting for this review. I click Continue to allow access."
+    "narration": "The consent page also shows that the app is not yet verified. I select the Gmail access and click Continue to allow it."
   },
   {
     "id": "connected",
@@ -42,12 +61,12 @@
   {
     "id": "copy",
     "instruction": "In the popup click Copy next to the Example Shop code. Press Enter when it says Copied.",
-    "narration": "I can copy the code with one click."
+    "narration": "Next to the code is a Copy button. It copies the code to the clipboard with one click, so I can paste it into a page myself."
   },
   {
     "id": "fill",
     "instruction": "Switch to the Example Shop tab. Click the 'Fill' button that appears inside the code field, then click Verify. Press Enter when it says Verified.",
-    "narration": "Now I open the Example Shop sign-in page. Keytray shows a Fill button on the code field. I click it, the code is entered, and I press Verify. The page confirms the code."
+    "narration": "Now I open the Example Shop sign-in page. Keytray shows a Fill button on the code field. I click it, the code is entered, and I submit it. The page confirms the code."
   },
   {
     "id": "data-use",
