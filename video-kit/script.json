@@ -32,7 +32,7 @@
   {
     "id": "code-arrives",
     "instruction": "Open the Keytray popup and wait until the demo email's code appears (the manager sends it now); a notification should pop up. Press Enter when you have shown both.",
-    "narration": "Now an email arrives from Example Shop with a verification code. Keytray finds the code and shows it in the popup together with the sender and the time."
+    "narration": "Keytray finds the code in that email and shows it in the popup, together with the sender and the time."
   },
   {
     "id": "open-in-gmail",
