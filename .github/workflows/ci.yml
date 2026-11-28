@@ -15,6 +15,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -25,7 +28,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec wxt prepare
       - run: pnpm compile
-      - run: pnpm test
+      - run: pnpm test --coverage
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          fail_ci_if_error: false
+          files: coverage/lcov.info
       - run: python3 native/test-host.py
       - run: pnpm build
         env:
