@@ -3,6 +3,8 @@ Chrome, Edge and Brave extension that reads verification codes and sign-in links
 <img src="public/icons/icon128.png" alt="Keytray icon" width="64" height="64">
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/MehdiMamas/keytray/badge)](https://scorecard.dev/viewer/?uri=github.com/MehdiMamas/keytray)
+[![codecov](https://codecov.io/gh/MehdiMamas/keytray/graph/badge.svg)](https://codecov.io/gh/MehdiMamas/keytray)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17251/badge)](https://www.bestpractices.dev/projects/17251)
 
 ![Keytray showing recent codes, then filling one into a verification page](docs/images/demo.gif)
 
