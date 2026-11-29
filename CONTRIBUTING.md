@@ -31,6 +31,7 @@ CI runs the same three commands. To try the extension, load `.output/chrome-mv3`
 
 - Keep a change small and focused; one fix or feature per pull request.
 - Add or update a test in `tests/` when you change code extraction or detection.
+- New functionality must come with automated tests in the test suite.
 - Describe what changed and how you checked it in the pull request.
 - Do not commit `.env`, tokens or real email content. Test fixtures use made-up addresses and codes.
 - Security problems: please do not open a public issue; use GitHub's private vulnerability reporting on this repository.
