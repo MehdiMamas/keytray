@@ -29,6 +29,8 @@ jobs:
       - run: pnpm exec wxt prepare
       - run: pnpm compile
       - run: pnpm test --coverage
+      # the Claude Code plugin in plugins/keytray-signin (node:test, not vitest)
+      - run: node --test plugins/keytray-signin/bin/core.test.mjs
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
