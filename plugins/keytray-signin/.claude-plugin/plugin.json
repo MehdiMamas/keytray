@@ -1,0 +1,7 @@
+{
+  "name": "keytray-signin",
+  "description": "keytray_status, keytray_pending, keytray_fill_code and keytray_open_link let Claude finish an emailed sign-in through the local Keytray agent (Unix socket on macOS/Linux, the keytray.cmd helper on Windows and WSL); which sites it acts on is set in Keytray Options. No code or link ever reaches Claude.",
+  "author": {
+    "name": "MehdiMamas"
+  }
+}
