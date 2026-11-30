@@ -6,6 +6,10 @@ The extension id is fixed to the Chrome Web Store item, so every unpacked instal
 
 You need a free Google Cloud project. No billing account. The OAuth app is published (In production) but not verified, so up to 100 people can connect and each sees an "unverified app" screen once and clicks Continue. Do not leave it in Testing: Google expires Testing-mode refresh tokens after 7 days, which forces a reconnect every week.
 
+## Use your own client without building
+
+Already have the extension installed and want to sign in with your own Google client? Follow step 1 below (Google Cloud) and skip the build. Then open Keytray's Settings, expand **Advanced: use your own Google sign-in client**, and paste the client id and secret there instead of `.env`. No rebuild is needed. The page shows the redirect URI to add to your client. Your own client falls under Google's personal-use exception, so it needs no verification or assessment. Saving or clearing it signs your connected accounts out (their codes are kept); reconnect them afterwards.
+
 ## 1. Google Cloud
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project.
@@ -36,9 +40,9 @@ WXT_GOOGLE_CLIENT_SECRET=GOCSPX-...
 ```
 
 ```bash
-npm install
-npm test
-npm run build
+pnpm install
+pnpm test
+pnpm build
 ```
 
 Load `.output/chrome-mv3` unpacked. That folder includes the extension `key`, so the install id stays `kfkmcgkbicdmgdodjjindmnpofbcmoji`, the same id as the Chrome Web Store item.
@@ -46,13 +50,13 @@ Load `.output/chrome-mv3` unpacked. That folder includes the extension `key`, so
 To send that same unpacked build to friends:
 
 ```bash
-npm run zip:sideload
+pnpm zip:sideload
 ```
 
 The Chrome Web Store rejects a package that contains `key`. Use this zip for the store upload:
 
 ```bash
-npm run zip
+pnpm zip
 ```
 
 Zips are written under `.output`. The store package omits `key`; Chrome still assigns `kfkmcgkbicdmgdodjjindmnpofbcmoji` because that id belongs to this public key. The authorized redirect URI is `https://kfkmcgkbicdmgdodjjindmnpofbcmoji.chromiumapp.org/`.
@@ -82,19 +86,23 @@ Email bodies are not stored. The extension keeps the code, sender, subject, and 
 
 ## Tests
 
-`npm test` covers code extraction and the page fixtures in `test-pages/`. Open `test-pages/index.html` in a browser with the extension loaded to try detection by hand.
+`pnpm test` covers code extraction and the page fixtures in `test-pages/`. Open `test-pages/index.html` in a browser with the extension loaded to try detection by hand.
 
 ## Releasing
 
 Add these under Settings > Secrets and variables > Actions:
 
 - `WXT_GOOGLE_CLIENT_ID`, `WXT_GOOGLE_CLIENT_SECRET`: the same OAuth client used for local builds. Required; the release fails without them.
-- `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`: optional. When all three are set, the release also uploads to the Chrome Web Store. Create an OAuth client (type Desktop app) in Google Cloud with the Chrome Web Store API enabled, then follow the [chrome-webstore-upload-cli guide](https://github.com/fregante/chrome-webstore-upload-keys) to get the refresh token.
-- `CWS_PUBLISHER_ID` (a repository **variable**, not a secret): your Chrome Web Store publisher ID, shown in the developer dashboard under Account. The upload tool needs it since chrome-webstore-upload-cli 4.
+- `GCP_WIF_PROVIDER`, `CWS_SERVICE_ACCOUNT`, `CWS_PUBLISHER_ID` (repository **variables**, not secrets): optional. When all three are set, the release also uploads to the Chrome Web Store. There is no stored token: GitHub Actions trades its own identity for a short-lived Google token through Workload Identity Federation.
+  - `GCP_WIF_PROVIDER`: the full provider name, `projects/<number>/locations/global/workloadIdentityPools/github/providers/github`.
+  - `CWS_SERVICE_ACCOUNT`: the service account email (no roles needed).
+  - `CWS_PUBLISHER_ID`: your publisher ID, shown in the Chrome Web Store developer dashboard under Account.
+
+One-time setup in Google Cloud: enable the Chrome Web Store, IAM Service Account Credentials and Security Token Service APIs; create the service account; create a Workload Identity pool `github` with an OIDC provider `github` (issuer `https://token.actions.githubusercontent.com`, mapping `google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref`, condition `assertion.repository=='MehdiMamas/keytray' && (assertion.ref=='refs/heads/main' || assertion.ref.startsWith('refs/tags/v'))`, so only main and release tags can get a token; a manual Release run from any other branch fails at the Google auth step; anyone with push access can push a `v*` tag, which is accepted because only the owner has push access); grant the service account the role `roles/iam.workloadIdentityUser` for `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/github/attribute.repository/MehdiMamas/keytray`. Then add the service account email in the developer dashboard under Account (one per publisher). See [Use a service account with the Chrome Web Store API](https://developer.chrome.com/docs/webstore/service-accounts).
 
 Steps:
 
-1. Run `scripts/release.sh 0.5.1`. It bumps `package.json` and `package-lock.json`, commits "Release v0.5.1." and tags it. It does not push.
+1. Run `scripts/release.sh 0.5.1`. It bumps `package.json`, commits "Release v0.5.1." and tags it. It does not push.
 2. Push the commit and tag with the command it prints.
 3. The Release workflow checks the tag matches `package.json`, runs compile and tests, builds both zips, and creates a draft GitHub release with both attached (the `-chrome.zip` sideload build and the `-chrome-store.zip` store build). The Web Store upload only uploads; it does not submit for review.
 4. Review the draft release notes and publish it.

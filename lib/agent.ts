@@ -4,9 +4,12 @@
  * code or the URL. Chrome access is injected through AgentDeps so this file
  * is unit-testable.
  */
-import { CODE_MAX_AGE_MS, type CodeEntry } from './types';
+import { getDomain } from 'tldts';
+import { CODE_MAX_AGE_MS, type CodeEntry, type Settings } from './types';
 
 export const DEFAULT_AGENT_ALLOWLIST = ['github.com', 'google.com', 'vercel.com', 'apple.com'];
+/** Allowlist entry meaning every https site. */
+export const ALL_SITES = '*';
 export const RATE_LIMIT_MAX = 10;
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 export const LOG_MAX = 200;
@@ -43,6 +46,10 @@ export function normalizeAllowlist(list: string[]): string[] {
   for (const raw of list) {
     let item = raw.trim().toLowerCase();
     if (!item) continue;
+    if (item === ALL_SITES) {
+      if (!out.includes(ALL_SITES)) out.push(ALL_SITES);
+      continue;
+    }
     if (item.includes('://')) item = hostOf(item);
     item = item.replace(/^\*\./, '').replace(/\/.*$/, '').replace(/\.$/, '');
     if (item && !out.includes(item)) out.push(item);
@@ -50,7 +57,10 @@ export function normalizeAllowlist(list: string[]): string[] {
   return out;
 }
 
-/** True when the URL's host equals an allowlisted host or is a subdomain of it. https only. */
+/**
+ * True when the URL is https and its host equals an allowlisted host or is a
+ * subdomain of it. A '*' entry allows any https host.
+ */
 export function isAllowedUrl(url: string, allowlist: string[]): boolean {
   let parsed: URL;
   try {
@@ -61,7 +71,121 @@ export function isAllowedUrl(url: string, allowlist: string[]): boolean {
   if (parsed.protocol !== 'https:') return false;
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
   if (!host) return false;
-  return normalizeAllowlist(allowlist).some((entry) => host === entry || host.endsWith(`.${entry}`));
+  return normalizeAllowlist(allowlist).some(
+    (entry) => entry === ALL_SITES || host === entry || host.endsWith(`.${entry}`),
+  );
+}
+
+/**
+ * Registrable domain (site) of a host, counting private suffixes such as
+ * vercel.app or github.io as public. Empty when unparsable or when the host is
+ * itself a public suffix. Fails closed.
+ */
+export function siteOf(host: string): string {
+  try {
+    const name = new URL('https://' + host.trim()).hostname.toLowerCase().replace(/\.$/, '');
+    return getDomain(name, { allowPrivateDomains: true }) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Domain of the single address in a From header. Quoted strings and comments
+ * are removed first; more than one address, or anything unbalanced, gives ''.
+ */
+export function senderDomain(from: string): string {
+  // Escapes are rare in real From headers and parse differently between tools.
+  if (from.includes('\\')) return '';
+  let text = from.replace(/"[^"]*"/g, ' ');
+  for (let prev = ''; prev !== text; ) {
+    prev = text;
+    text = text.replace(/\([^()]*\)/g, ' ');
+  }
+  if (/["(),;:]/.test(text)) return '';
+  const brackets = [...text.matchAll(/<([^<>]*)>/g)];
+  if (brackets.length > 1) return '';
+  const addr = (brackets.length ? brackets[0][1] : text).trim();
+  if (!brackets.length && /[<>]/.test(addr)) return '';
+  // One local part, one '@', and a plain ASCII domain (punycode for IDN).
+  const m = /^[^\s@<>]+@([A-Za-z0-9.-]+)$/.exec(addr);
+  return m ? m[1].toLowerCase() : '';
+}
+
+/**
+ * Site of the entry's sender; empty unless the mail passed DMARC (Gmail's own
+ * result) and the domain Gmail evaluated is on the same site as the From
+ * address read here. Fails closed.
+ */
+export function entrySite(e: CodeEntry): string {
+  if (e.dmarc !== 'pass' || !e.dmarcFrom) return '';
+  const site = siteOf(senderDomain(e.from));
+  return site && siteOf(e.dmarcFrom) === site ? site : '';
+}
+
+/** Site of an https URL; empty for anything else. */
+export function urlSite(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? siteOf(parsed.hostname) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** What the helper reads from the per-machine config.json. Never a site list. */
+export interface AgentFileConfig {
+  agentSignIn?: boolean;
+  allowAll?: boolean;
+}
+
+/**
+ * Settings changes implied by the computer's config file, or null for no change.
+ * - The Options off switch (agentOffByUser) always wins over turning the agent on.
+ * - A missing file or agentSignIn not true never switches the agent off; it only
+ *   clears the from-file flag.
+ * - '*' is added only for allowAll:true, once, and never after the user removed
+ *   it (agentAllowAllOffByUser). The file removes only a '*' it added itself.
+ */
+export function applyFileConfig(
+  settings: Pick<
+    Settings,
+    | 'agentEnabled'
+    | 'agentAllowlist'
+    | 'agentConfigFromFile'
+    | 'agentOffByUser'
+    | 'agentAllowAllFromFile'
+    | 'agentAllowAllOffByUser'
+  >,
+  config: AgentFileConfig | null | undefined,
+): Partial<Settings> | null {
+  const patch: Partial<Settings> = {};
+  const fileOn = config?.agentSignIn === true;
+  const wantAll = fileOn && config?.allowAll === true;
+
+  if (settings.agentAllowAllFromFile && !wantAll) {
+    patch.agentAllowAllFromFile = false;
+    if (settings.agentAllowlist.includes(ALL_SITES)) {
+      patch.agentAllowlist = settings.agentAllowlist.filter((e) => e !== ALL_SITES);
+    }
+  }
+  if (!fileOn) {
+    if (settings.agentConfigFromFile) patch.agentConfigFromFile = false;
+  } else if (!settings.agentOffByUser) {
+    if (!settings.agentEnabled) patch.agentEnabled = true;
+    // Claim it only when the file itself turned the agent on.
+    if (!settings.agentEnabled && !settings.agentConfigFromFile) patch.agentConfigFromFile = true;
+    if (
+      wantAll &&
+      !settings.agentAllowAllFromFile &&
+      !settings.agentAllowAllOffByUser &&
+      !settings.agentAllowlist.includes(ALL_SITES)
+    ) {
+      patch.agentAllowlist = [...settings.agentAllowlist, ALL_SITES];
+      patch.agentAllowAllFromFile = true;
+    }
+  }
+  return Object.keys(patch).length ? patch : null;
 }
 
 export class RateLimiter {
@@ -111,11 +235,13 @@ export function newestUsable(
   used: ReadonlySet<string>,
   now: number,
   want: 'code' | 'link',
+  accept?: (e: CodeEntry) => boolean,
 ): CodeEntry | undefined {
   return entries
     .filter((e) => {
       if (used.has(e.id)) return false;
       if (now - e.receivedAt > CODE_MAX_AGE_MS) return false;
+      if (accept && !accept(e)) return false;
       return want === 'code' ? (e.kind ?? 'code') === 'code' : Boolean(e.url);
     })
     .sort((a, b) => b.receivedAt - a.receivedAt)[0];
@@ -192,16 +318,48 @@ export async function runAgentCommand(request: AgentRequest, deps: AgentDeps): P
   if (tabId === null) return finish({ ok: false, error: 'tab id required' });
   if (!deps.limiter.take(deps.now())) return finish({ ok: false, error: 'rate limit reached' });
 
-  const url = await deps.getTabUrl(tabId);
-  if (!url) return finish({ ok: false, error: 'tab not found' });
-  host = hostOf(url);
-  if (!isAllowedUrl(url, config.allowlist)) return finish({ ok: false, error: 'site is not allowlisted' });
+  const normalized = normalizeAllowlist(config.allowlist);
+  const hasAll = normalized.includes(ALL_SITES);
+  const listedOnly = normalized.filter((e) => e !== ALL_SITES);
+
+  type Ctx =
+    | { error: string }
+    | {
+        accept: (e: CodeEntry) => boolean;
+        frameOk: (e: CodeEntry) => (u: string) => boolean;
+        linkOk: (e: CodeEntry, u: string) => boolean;
+      };
+  /**
+   * Reads the tab's current URL and decides the mode. Listed sites take any
+   * sender. With '*', other https sites only take mail from their own site.
+   */
+  const context = async (): Promise<Ctx> => {
+    const url = await deps.getTabUrl(tabId);
+    if (!url) return { error: 'tab not found' };
+    host = hostOf(url);
+    if (isAllowedUrl(url, listedOnly)) {
+      return {
+        accept: () => true,
+        frameOk: () => (u) => isAllowedUrl(u, listedOnly),
+        linkOk: (_e, u) => isAllowedUrl(u, listedOnly),
+      };
+    }
+    const tabSite = hasAll ? urlSite(url) : '';
+    if (!tabSite) return { error: 'site is not allowlisted' };
+    return {
+      accept: (e) => entrySite(e) !== '' && entrySite(e) === tabSite,
+      frameOk: (e) => (u) => urlSite(u) === entrySite(e),
+      linkOk: (e, u) => urlSite(u) === entrySite(e),
+    };
+  };
 
   if (command === 'pending') {
+    const ctx = await context();
+    if ('error' in ctx) return finish({ ok: false, error: ctx.error });
     const [hasField, entries, used] = await Promise.all([deps.hasCodeField(tabId), deps.getEntries(), deps.getUsed()]);
     const now = deps.now();
-    const code = newestUsable(entries, used, now, 'code');
-    const link = newestUsable(entries, used, now, 'link');
+    const code = newestUsable(entries, used, now, 'code', ctx.accept);
+    const link = newestUsable(entries, used, now, 'link', ctx.accept);
     const pick = (e?: CodeEntry) => (e ? { sender: senderName(e.from), ageSeconds: age(e, now) } : null);
     return finish({ ok: true, hasField, codeAvailable: pick(code), linkAvailable: pick(link) });
   }
@@ -209,9 +367,15 @@ export async function runAgentCommand(request: AgentRequest, deps: AgentDeps): P
   if (command === 'fill_code') {
     const deadline = deps.now() + waitArg(request.args) * 1000;
     for (;;) {
-      const entry = newestUsable(await deps.getEntries(), await deps.getUsed(), deps.now(), 'code');
+      // Re-read the tab on every pass: it may have navigated while we waited.
+      let ctx = await context();
+      if ('error' in ctx) return finish({ ok: false, error: ctx.error });
+      const entry = newestUsable(await deps.getEntries(), await deps.getUsed(), deps.now(), 'code', ctx.accept);
       if (entry) {
-        const filled = await deps.fill(tabId, entry.code, (u) => isAllowedUrl(u, config.allowlist));
+        ctx = await context();
+        if ('error' in ctx) return finish({ ok: false, error: ctx.error });
+        if (!ctx.accept(entry)) return finish({ ok: false, error: 'site is not allowlisted' });
+        const filled = await deps.fill(tabId, entry.code, ctx.frameOk(entry));
         if (!filled) return finish({ ok: false, error: 'no code field filled on this tab' });
         await deps.markUsed(entry.id);
         return finish({ ok: true, filled: true, sender: senderName(entry.from), ageSeconds: age(entry, deps.now()) });
@@ -230,9 +394,14 @@ export async function runAgentCommand(request: AgentRequest, deps: AgentDeps): P
   }
 
   // open_link
-  const entry = newestUsable(await deps.getEntries(), await deps.getUsed(), deps.now(), 'link');
+  let ctx = await context();
+  if ('error' in ctx) return finish({ ok: false, error: ctx.error });
+  const entry = newestUsable(await deps.getEntries(), await deps.getUsed(), deps.now(), 'link', ctx.accept);
   if (!entry?.url) return finish({ ok: false, error: 'no fresh sign-in link' });
-  if (!isAllowedUrl(entry.url, config.allowlist)) return finish({ ok: false, error: 'link site is not allowlisted' });
+  ctx = await context();
+  if ('error' in ctx) return finish({ ok: false, error: ctx.error });
+  if (!ctx.accept(entry)) return finish({ ok: false, error: 'site is not allowlisted' });
+  if (!ctx.linkOk(entry, entry.url)) return finish({ ok: false, error: 'link site is not allowlisted' });
   await deps.navigate(tabId, entry.url);
   await deps.markUsed(entry.id);
   return finish({ ok: true, opened: true, sender: senderName(entry.from), ageSeconds: age(entry, deps.now()) });

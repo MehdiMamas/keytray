@@ -10,3 +10,5 @@ ente-auth-extension-master
 auth-extension
 .testingstuff
 .worktrees
+coverage
+lcov.info

@@ -28,6 +28,10 @@ export interface CodeEntry {
   kind?: EntryKind;
   /** Verification or sign-in URL. Present on link entries, and on a code when the same message has both. */
   url?: string;
+  /** Gmail's own DMARC verdict for the message, when it reported one. */
+  dmarc?: 'pass' | 'fail';
+  /** On a DMARC pass: the From domain Gmail evaluated (header.from). */
+  dmarcFrom?: string;
 }
 
 export type PopupShows = 'all' | 'codes' | 'links';
@@ -49,6 +53,14 @@ export interface Settings {
   agentEnabled: boolean;
   /** Sites the agent may act on: exact host or any subdomain. */
   agentAllowlist: string[];
+  /** Agent sign-in was switched on by the computer's config file. */
+  agentConfigFromFile: boolean;
+  /** The user switched Agent sign-in off in Options; the config file then cannot turn it on. */
+  agentOffByUser: boolean;
+  /** The '*' in the allowlist was added by the config file (and only then may the file remove it). */
+  agentAllowAllFromFile: boolean;
+  /** The user removed '*' in Options; the config file does not add it again until the user does. */
+  agentAllowAllOffByUser: boolean;
 }
 
 export interface PersistedState {
@@ -77,6 +89,8 @@ export interface PublicState {
   lastSyncedAt: number | null;
   /** One-time unlock for more than one Gmail account. */
   paid: boolean;
+  /** The saved custom Google client. The secret itself is never sent to the UI. */
+  customOAuth?: { clientId: string; hasSecret: boolean };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -89,6 +103,10 @@ export const DEFAULT_SETTINGS: Settings = {
   codeClickAction: 'open',
   agentEnabled: false,
   agentAllowlist: ['github.com', 'google.com', 'vercel.com', 'apple.com'],
+  agentConfigFromFile: false,
+  agentOffByUser: false,
+  agentAllowAllFromFile: false,
+  agentAllowAllOffByUser: false,
 };
 
 export const EMPTY_STATE: PersistedState = {
