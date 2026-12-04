@@ -40,7 +40,7 @@ jobs:
       - run: pnpm build
         env:
           WXT_GOOGLE_CLIENT_ID: ci-dummy-client-id
-          WXT_GOOGLE_CLIENT_SECRET: ci-dummy-client-secret
+          WXT_TOKEN_PROXY_URL: https://example.invalid/token
 
   native-windows:
     runs-on: windows-latest

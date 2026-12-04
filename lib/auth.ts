@@ -26,18 +26,21 @@ export class TokenRefreshError extends Error {
 
 export interface OAuthClient {
   clientId: string;
-  clientSecret: string;
+  /** Only for a custom client. The built-in client's secret stays in the token proxy (worker/). */
+  clientSecret?: string;
+  /** Where token requests go: Google for a custom client, the proxy for the built-in one. */
+  tokenUrl: string;
   /** True for a pair the user saved in Settings. */
   custom?: boolean;
 }
 
-/** The saved custom pair when both fields are set, else the build-time pair. */
+/** The saved custom pair when both fields are set, else the built-in client behind the token proxy. */
 export async function resolveClient(): Promise<OAuthClient> {
   const customOAuth = await loadCustomOAuth();
-  if (customOAuth?.clientId && customOAuth.clientSecret) return { ...customOAuth, custom: true };
+  if (customOAuth?.clientId && customOAuth.clientSecret) return { ...customOAuth, tokenUrl: TOKEN_URL, custom: true };
   return {
     clientId: import.meta.env.WXT_GOOGLE_CLIENT_ID ?? '',
-    clientSecret: import.meta.env.WXT_GOOGLE_CLIENT_SECRET ?? '',
+    tokenUrl: import.meta.env.WXT_TOKEN_PROXY_URL ?? '',
   };
 }
 
@@ -47,8 +50,8 @@ export async function resolveClient(): Promise<OAuthClient> {
  */
 export async function signInInteractive(loginHint?: string): Promise<SignedInAccount> {
   const client = await resolveClient();
-  if (!client.clientId || !client.clientSecret) {
-    throw new Error('Missing Google client id or secret. Add your own client under Settings, Advanced, or add them to .env and rebuild.');
+  if (!client.clientId || !client.tokenUrl) {
+    throw new Error('Missing Google client. Add your own client under Settings, Advanced, or set WXT_GOOGLE_CLIENT_ID and WXT_TOKEN_PROXY_URL in .env and rebuild.');
   }
   const verifier = randomVerifier();
   const responseUrl = await launch(client, {
@@ -86,7 +89,7 @@ export async function refreshAccessToken(account: {
 }): Promise<{ token: string; expiresAt: number } | null> {
   const client = await resolveClient();
   if (!client.clientId) return null;
-  if (account.refreshToken && client.clientSecret) {
+  if (account.refreshToken && client.tokenUrl) {
     const tokens = await tokenRequest(client, { grant_type: 'refresh_token', refresh_token: account.refreshToken });
     if (tokens.ok) return { token: tokens.token, expiresAt: tokens.expiresAt };
     if (tokens.revoked) {
@@ -117,7 +120,7 @@ async function silentImplicitRefresh(client: OAuthClient, email: string): Promis
 /**
  * invalid_grant always means the refresh token is dead. With a custom client, a token issued to
  * another client comes back as invalid_client or unauthorized_client; with the built-in client those
- * mean a bad build secret, so accounts are kept and the call is retried later.
+ * mean the token proxy is misconfigured, so accounts are kept and the call is retried later.
  */
 function isRevoked(client: OAuthClient, error: string | undefined): boolean {
   if (error === 'invalid_grant') return true;
@@ -131,14 +134,12 @@ type TokenResult =
 async function tokenRequest(client: OAuthClient, fields: Record<string, string>): Promise<TokenResult> {
   let response: Response;
   try {
-    response = await fetch(TOKEN_URL, {
+    response = await fetch(client.tokenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: client.clientId,
-        client_secret: client.clientSecret,
-        ...fields,
-      }),
+      body: new URLSearchParams(
+        client.custom ? { client_id: client.clientId, client_secret: client.clientSecret ?? '', ...fields } : fields,
+      ),
     });
   } catch {
     return { ok: false, error: 'Could not reach Google', revoked: false };

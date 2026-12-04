@@ -1,0 +1,12 @@
+// Deploy: cd worker && npx wrangler deploy. Secret: npx wrangler secret put GOOGLE_CLIENT_SECRET
+{
+  "name": "keytray-token",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": {
+    "GOOGLE_CLIENT_ID": "1074606749126-h05ms2vda018k4dgbo19c1me5l1kavq1.apps.googleusercontent.com",
+    "ALLOWED_ORIGIN": "chrome-extension://kfkmcgkbicdmgdodjjindmnpofbcmoji",
+    "REDIRECT_URI": "https://kfkmcgkbicdmgdodjjindmnpofbcmoji.chromiumapp.org/"
+  }
+}

@@ -24,7 +24,16 @@ Already have the extension installed and want to sign in with your own Google cl
    - Application type: **Web application**
    - Authorized redirect URIs: `https://kfkmcgkbicdmgdodjjindmnpofbcmoji.chromiumapp.org/`
 5. Copy the client id (it ends in `.apps.googleusercontent.com`).
-6. In the same client, **Add secret** and copy it right away. Google only shows it once. It ships inside the extension; that is expected, because the redirect URI above is the only place Google will send a sign-in.
+6. Deploy the token proxy, which holds the client secret so it never ships in the extension. It needs a free Cloudflare account; set `GOOGLE_CLIENT_ID` in `worker/wrangler.jsonc` to your client id first:
+   ```bash
+   cd worker
+   npx wrangler deploy
+   ```
+   Then in the same Google client, **Add secret**, copy it (Google shows it once) and paste it into the prompt of:
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+   Your token proxy URL is the `workers.dev` address `deploy` printed, plus `/token`.
 
 ## 2. Build
 
@@ -32,11 +41,11 @@ Already have the extension installed and want to sign in with your own Google cl
 cp .env.example .env
 ```
 
-Put the client id and secret in `.env`:
+Put the client id and the token proxy URL in `.env`. The client secret never goes in the extension; it lives in the Worker in `worker/` (see below):
 
 ```
 WXT_GOOGLE_CLIENT_ID=your-id.apps.googleusercontent.com
-WXT_GOOGLE_CLIENT_SECRET=GOCSPX-...
+WXT_TOKEN_PROXY_URL=https://keytray-token.<your-subdomain>.workers.dev/token
 ```
 
 ```bash
@@ -92,7 +101,7 @@ Email bodies are not stored. The extension keeps the code, sender, subject, and 
 
 Add these under Settings > Secrets and variables > Actions:
 
-- `WXT_GOOGLE_CLIENT_ID`, `WXT_GOOGLE_CLIENT_SECRET`: the same OAuth client used for local builds. Required; the release fails without them.
+- `WXT_GOOGLE_CLIENT_ID` (secret) and `TOKEN_PROXY_URL` (repository **variable**): the same OAuth client id and token proxy URL used for local builds. Required; the release fails without them, and also fails if a `GOCSPX-` secret ends up in the build.
 - `GCP_WIF_PROVIDER`, `CWS_SERVICE_ACCOUNT`, `CWS_PUBLISHER_ID` (repository **variables**, not secrets): optional. When all three are set, the release also uploads to the Chrome Web Store. There is no stored token: GitHub Actions trades its own identity for a short-lived Google token through Workload Identity Federation.
   - `GCP_WIF_PROVIDER`: the full provider name, `projects/<number>/locations/global/workloadIdentityPools/github/providers/github`.
   - `CWS_SERVICE_ACCOUNT`: the service account email (no roles needed).
