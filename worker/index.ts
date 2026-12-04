@@ -7,6 +7,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET: string;
   ALLOWED_ORIGIN: string;
   REDIRECT_URI: string;
+  /** Per-IP limit; a Keytray user refreshes about once an hour, so this only stops loops burning the free quota. */
+  RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -30,6 +32,9 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return reply(405, 'method_not_allowed');
     if (!env.GOOGLE_CLIENT_SECRET) return reply(500, 'server_misconfigured');
+    if (Number(request.headers.get('Content-Length') ?? 0) > MAX_BODY) return reply(413, 'too_large');
+    const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+    if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key: ip })).success) return reply(429, 'rate_limited');
 
     const text = await request.text();
     if (text.length > MAX_BODY) return reply(413, 'too_large');

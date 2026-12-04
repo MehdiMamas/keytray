@@ -90,6 +90,22 @@ describe('token proxy worker', () => {
     expect(response.headers.get('Access-Control-Allow-Methods')).toBe('POST');
   });
 
+  it('refuses a large Content-Length before reading the body and rate limits per IP', async () => {
+    const sent = captureGoogle();
+    const big = post({ grant_type: 'refresh_token', refresh_token: 'rt' });
+    (big.headers as unknown as Map<string, string>).set('Content-Length', '100000');
+    big.text = () => Promise.reject(new Error('body read'));
+    expect((await worker.fetch(big, env)).status).toBe(413);
+
+    const keys: string[] = [];
+    const limited = { ...env, RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: false }) } };
+    const request = post({ grant_type: 'refresh_token', refresh_token: 'rt' });
+    (request.headers as unknown as Map<string, string>).set('CF-Connecting-IP', '203.0.113.9');
+    expect((await worker.fetch(request, limited)).status).toBe(429);
+    expect(keys).toEqual(['203.0.113.9']);
+    expect(sent.url).toBeUndefined();
+  });
+
   it('fails closed when the secret is not set', async () => {
     const response = await worker.fetch(post({ grant_type: 'refresh_token', refresh_token: 'rt' }), { ...env, GOOGLE_CLIENT_SECRET: '' });
     expect(response.status).toBe(500);
