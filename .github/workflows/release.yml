@@ -42,14 +42,14 @@ jobs:
             exit 1
           fi
 
-      - name: Check build secrets
+      - name: Check build settings
         env:
           WXT_GOOGLE_CLIENT_ID: ${{ secrets.WXT_GOOGLE_CLIENT_ID }}
-          WXT_GOOGLE_CLIENT_SECRET: ${{ secrets.WXT_GOOGLE_CLIENT_SECRET }}
+          WXT_TOKEN_PROXY_URL: ${{ vars.TOKEN_PROXY_URL }}
         run: |
-          for name in WXT_GOOGLE_CLIENT_ID WXT_GOOGLE_CLIENT_SECRET; do
+          for name in WXT_GOOGLE_CLIENT_ID WXT_TOKEN_PROXY_URL; do
             if [ -z "${!name}" ]; then
-              echo "::error::Repository secret $name is not set (Settings > Secrets and variables > Actions)"
+              echo "::error::$name is not set (secret WXT_GOOGLE_CLIENT_ID, variable TOKEN_PROXY_URL under Settings > Secrets and variables > Actions)"
               exit 1
             fi
           done
@@ -62,7 +62,7 @@ jobs:
       - name: Build store and sideload zips
         env:
           WXT_GOOGLE_CLIENT_ID: ${{ secrets.WXT_GOOGLE_CLIENT_ID }}
-          WXT_GOOGLE_CLIENT_SECRET: ${{ secrets.WXT_GOOGLE_CLIENT_SECRET }}
+          WXT_TOKEN_PROXY_URL: ${{ vars.TOKEN_PROXY_URL }}
         run: |
           v="${{ steps.meta.outputs.version }}"
           name="keytray-$v-chrome.zip"
@@ -71,6 +71,11 @@ jobs:
           cp ".output/$name" "dist-release/keytray-$v-chrome-store.zip"
           pnpm zip:sideload
           cp ".output/$name" "dist-release/$name"
+          # Google client secrets start with GOCSPX-; none may ship in the extension.
+          if grep -rl GOCSPX- .output; then
+            echo "::error::A Google client secret is in the build output"
+            exit 1
+          fi
           ls -l dist-release
 
       - uses: actions/upload-artifact@v7
