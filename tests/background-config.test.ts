@@ -14,9 +14,6 @@ const ports: Port[] = [];
 const runAgentCommand = vi.fn(async () => ({ ok: true }));
 
 vi.stubGlobal('defineBackground', (main: () => void) => main);
-vi.mock('extpay', () => ({
-  default: () => ({ startBackground: () => {}, onPaid: { addListener: () => {} } }),
-}));
 vi.mock('~/lib/agent', async (orig) => ({ ...(await orig<typeof import('~/lib/agent')>()), runAgentCommand }));
 vi.mock('wxt/browser', () => {
   const event = { addListener: () => {} };
