@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## What it is
-Keytray: a Chrome, Edge and Brave extension (WXT, React, TypeScript) that reads verification codes and sign-in links from Gmail (readonly scope) and can auto-fill, copy or show them. One account is free; extra accounts are a one-time purchase through ExtensionPay. An optional native helper lets a local program ask it to fill a code (`docs/agent-protocol.md`). See `README.md` and `SETUP.md`.
+Keytray: a Chrome, Edge and Brave extension (WXT, React, TypeScript) that reads verification codes and sign-in links from Gmail (readonly scope) and can auto-fill, copy or show them. It is free, with no account limit (buying was turned off in 2026-12). An optional native helper lets a local program ask it to fill a code (`docs/agent-protocol.md`). See `README.md` and `SETUP.md`.
 
 ## Setup
 - Needs pnpm (version pinned in `package.json`). `pnpm install --frozen-lockfile`, then `pnpm exec wxt prepare`.

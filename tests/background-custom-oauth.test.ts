@@ -4,9 +4,6 @@ const store: Record<string, unknown> = {};
 let listener: (message: unknown, sender: unknown, send: (response: unknown) => void) => boolean;
 
 vi.stubGlobal('defineBackground', (main: () => void) => main);
-vi.mock('extpay', () => ({
-  default: () => ({ startBackground: () => {}, onPaid: { addListener: () => {} } }),
-}));
 vi.mock('wxt/browser', () => {
   const event = { addListener: () => {} };
   return {

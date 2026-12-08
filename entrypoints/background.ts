@@ -6,8 +6,6 @@ import { extractCode } from '~/lib/extract';
 import { notificationClickAction } from '~/lib/entry-display';
 import { extractVerificationLink, linkHost } from '~/lib/extract-link';
 import { refreshAccessToken } from '~/lib/auth';
-import { FREE_ACCOUNT_LIMIT, isNewAccountAllowed, UPGRADE_REQUIRED_ERROR } from '~/lib/account-limit';
-import { cachePaid, createExtPay, readPaid, refreshPaid } from '~/lib/billing';
 import {
   addAgentLog,
   clearCustomOAuth,
@@ -40,11 +38,6 @@ let lastPagePollAt = 0;
 let queue: Promise<unknown> = Promise.resolve();
 
 export default defineBackground(() => {
-  const extpay = createExtPay();
-  extpay.startBackground();
-  extpay.onPaid.addListener((user) => {
-    void cachePaid(user.paid === true);
-  });
   void ensureAlarm();
   // The config-file probe runs only at browser start and install, never on a plain worker wake.
   browser.runtime.onStartup.addListener(() => {
@@ -301,7 +294,7 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
 async function publish(state: PersistedState): Promise<PublicState> {
   const customOAuth = await loadCustomOAuth();
   return {
-    ...toPublicState(state, await readPaid()),
+    ...toPublicState(state),
     customOAuth: customOAuth ? { clientId: customOAuth.clientId, hasSecret: true } : undefined,
   };
 }
@@ -326,11 +319,6 @@ async function handleMessage(message: ExtensionRequest): Promise<ExtensionRespon
       const state = await loadState();
       return { ok: true, state: await publish(state) };
     }
-    case 'REFRESH_BILLING': {
-      await refreshPaid();
-      const state = await loadState();
-      return { ok: true, state: await publish(state) };
-    }
     case 'POLL':
     case 'OTP_PAGE_DETECTED': {
       const state = await loadState();
@@ -350,11 +338,6 @@ async function handleMessage(message: ExtensionRequest): Promise<ExtensionRespon
       const next = await enqueue(async () => {
         const state = await loadState();
         const existing = state.accounts.find((account) => account.email === message.account.email);
-        const paid =
-          !existing && state.accounts.length >= FREE_ACCOUNT_LIMIT ? await refreshPaid() : await readPaid();
-        if (!isNewAccountAllowed(state.accounts.length, Boolean(existing), paid)) {
-          throw new Error(UPGRADE_REQUIRED_ERROR);
-        }
         const account: Account = {
           email: message.account.email,
           token: message.account.token,
