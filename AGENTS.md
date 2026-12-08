@@ -14,7 +14,7 @@ Keytray: a Chrome, Edge and Brave extension (WXT, React, TypeScript) that reads 
 - Release: `scripts/release.sh <x.y.z>` bumps `package.json` commits and tags, never pushes.
 
 ## Where things live
-- `entrypoints/`: background, content scripts, popup, options, offscreen. `lib/`: Gmail access, code and link extraction, OTP detection and autofill, billing, agent bridge, storage.
+- `entrypoints/`: background, content scripts, popup, options, offscreen. `lib/`: Gmail access, code and link extraction, OTP detection and autofill, agent bridge, storage.
 - `tests/`: vitest tests and fixtures. `native/`: Python helper and CLI. `public/`, `keytray_store_assets/`, `video-kit/`: assets.
 - `docs/`: agent protocol plus copies of the site pages. `.github/workflows`: `ci.yml` (compile, test, build), `release.yml`.
 
