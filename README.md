@@ -8,13 +8,13 @@ Chrome, Edge and Brave extension that reads verification codes and sign-in links
 
 ![Keytray showing recent codes, then filling one into a verification page](docs/images/demo.gif)
 
-It is free, with as many Gmail accounts as you like. For each new code it can auto-fill the page, copy the code, or only keep it in the popup. A verification link can be opened from the popup. Mail is read in the browser with the Gmail readonly scope.
+Keytray is no longer offered as a product. It is not on the Chrome Web Store and gets no support. The author keeps it for personal use. You can build and run your own copy with your own Google sign-in client. For each new code it can auto-fill the page, copy the code, or only keep it in the popup. A verification link can be opened from the popup. Mail is read in the browser with the Gmail readonly scope.
 
-## Install
+## Run your own copy
 
-- Chrome Web Store: [Keytray](https://chromewebstore.google.com/detail/keytray/kfkmcgkbicdmgdodjjindmnpofbcmoji).
-- From a release: download `keytray-<version>-chrome.zip` from [Releases](https://github.com/MehdiMamas/keytray/releases), unzip it, open `chrome://extensions` (Edge: `edge://extensions`), turn on Developer mode and choose Load unpacked on the folder that contains `manifest.json`.
-- From source (needs Node.js and [pnpm](https://pnpm.io)): `pnpm install && pnpm build`, then load `.output/chrome-mv3` unpacked. Building needs your own Google OAuth client; [SETUP.md](SETUP.md) has the Google Cloud project, test users and `.env` steps.
+1. Create your own Google OAuth client (step 1 of [SETUP.md](SETUP.md)). Your own client falls under Google's personal-use exception, so it needs no verification.
+2. Build from source (needs Node.js and [pnpm](https://pnpm.io)): `pnpm install && pnpm build`, then open `chrome://extensions` (Edge: `edge://extensions`), turn on Developer mode and choose Load unpacked on `.output/chrome-mv3`.
+3. Put your client id and secret in `.env` before building, or paste them later in Keytray's Settings under **Advanced: use your own Google sign-in client**.
 
 ## License
 
@@ -26,7 +26,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Run `pnpm exec lefthook install` once pe
 
 ## Links
 
-- [Home](https://mehdimamas.dev/keytray/)
 - [Privacy policy](https://mehdimamas.dev/keytray/privacy/)
 - [Terms of service](https://mehdimamas.dev/keytray/terms/)
 
